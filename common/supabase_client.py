@@ -15,11 +15,18 @@ def get_supabase_client():
     ]
 
     if missing_keys:
+        available_display = (
+            chr(10).join(f"- {key}" for key in available_keys)
+            if available_keys else "- No root-level keys found"
+        )
+
         raise RuntimeError(
             "Missing required Streamlit Secrets: "
             + ", ".join(missing_keys)
-            + ". Available root-level keys: "
-            + ", ".join(available_keys)
+            + chr(10) * 2
+            + "Available root-level keys:"
+            + chr(10)
+            + available_display
         )
 
     url = st.secrets["SUPABASE_URL"]
