@@ -14,6 +14,12 @@ import re
 from staff_mode.authentication import render_staff_login, staff_logout
 from staff_mode.dashboard import render_staff_dashboard
 
+from common.ticket_service import (
+    create_ticket,
+    get_guest_ticket,
+    get_ticket_replies,
+)
+
 
 
 POLICY_NOT_FOUND = """I’m sorry, but I couldn’t find the information you’re looking for. 😊
@@ -767,6 +773,109 @@ def render_home():
 # ---------------------------------------------------------
 # Guest chat page
 # ---------------------------------------------------------
+
+def render_guest_ticket_tracking():
+    """Allow guests to track tickets using their ticket ID and email."""
+
+    st.markdown("### Track a Support Ticket")
+
+    with st.form("guest_ticket_tracking_form"):
+        ticket_id = st.text_input(
+            "Ticket ID",
+            placeholder="Enter your ticket ID",
+        )
+        guest_email = st.text_input(
+            "Email Address",
+            placeholder="Enter the email used when submitting the ticket",
+        )
+        submitted = st.form_submit_button(
+            "Track Ticket",
+            use_container_width=True,
+        )
+
+    if submitted:
+        if not ticket_id.strip() or not guest_email.strip():
+            st.session_state["guest_ticket_lookup_result"] = {
+                "not_found": True
+            }
+        elif not re.fullmatch(
+            r"[^@\s]+@[^@\s]+\.[^@\s]+",
+            guest_email.strip(),
+        ):
+            st.session_state["guest_ticket_lookup_result"] = {
+                "invalid_email": True
+            }
+        else:
+            try:
+                ticket = get_guest_ticket(ticket_id, guest_email)
+
+                if ticket:
+                    replies = get_ticket_replies(ticket["ticket_id"])
+                    st.session_state["guest_ticket_lookup_result"] = {
+                        "ticket": ticket,
+                        "replies": replies,
+                    }
+                else:
+                    st.session_state["guest_ticket_lookup_result"] = {
+                        "not_found": True
+                    }
+
+            except Exception as error:
+                print(f"Guest ticket lookup error: {error!r}")
+                st.session_state["guest_ticket_lookup_result"] = {
+                    "error": True
+                }
+
+    result = st.session_state.get("guest_ticket_lookup_result")
+
+    if not result:
+        return
+
+    if result.get("invalid_email"):
+        st.error("Please enter a valid email address.")
+        return
+
+    if result.get("not_found"):
+        st.warning(
+            "We couldn't find a ticket matching the supplied "
+            "Ticket ID and email address."
+        )
+        return
+
+    if result.get("error"):
+        st.error(
+            "We couldn't retrieve your ticket right now. "
+            "Please try again later."
+        )
+        return
+
+    ticket = result["ticket"]
+    replies = result["replies"]
+
+    st.divider()
+    st.markdown("**Ticket Status**")
+
+    status = ticket.get("status", "Open")
+    st.info(f"Current status: **{status}**")
+
+    st.caption(f"Ticket ID: {ticket.get('ticket_id', '')}")
+
+    st.markdown("**Your submitted question**")
+    st.write(ticket.get("guest_question", ""))
+
+    st.markdown("**Replies from Savoy Club Support**")
+
+    if not replies:
+        st.caption("No replies have been posted yet.")
+    else:
+        for reply in replies:
+            st.markdown("**Savoy Club Support**")
+            st.write(reply.get("reply_text", ""))
+            if reply.get("created_at"):
+                st.caption(reply["created_at"])
+            st.divider()
+
+
 def render_guest():
     """Render the chat workspace and its conversation sidebar."""
 
@@ -822,6 +931,8 @@ def render_guest():
                 st.rerun()
 
         st.divider()
+        render_guest_ticket_tracking()
+        st.divider()
         st.caption("Powered by Savoy Club AI")
 
     chat = get_active_chat()
@@ -854,6 +965,8 @@ def render_guest():
         ):
             chat["messages"] = []
             chat["points_flow"] = None
+            chat["pending_support"] = None
+            chat["created_ticket_id"] = None
             chat["title"] = "New conversation"
             st.rerun()
 
@@ -904,6 +1017,92 @@ def render_guest():
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
+
+    # Offer a support ticket when the policy chatbot cannot answer.
+    if chat.get("pending_support"):
+        st.markdown("### Contact Savoy Club Support")
+        st.info(
+            "Our team can review your question and conversation "
+            "and get back to you."
+        )
+
+        with st.form(key=f"support_ticket_form_{chat['id']}"):
+            guest_name = st.text_input(
+                "Your Name (Optional)",
+                placeholder="Enter your name",
+            )
+            guest_email = st.text_input(
+                "Email Address",
+                placeholder="Enter your email address",
+            )
+            consent = st.checkbox(
+                "I agree to share my question and conversation "
+                "with Savoy Club Support."
+            )
+
+            submit_ticket = st.form_submit_button(
+                "Submit Support Request",
+                type="primary",
+                use_container_width=True,
+            )
+
+        if submit_ticket:
+            if not consent:
+                st.warning(
+                    "Please agree to share your question and "
+                    "conversation before submitting."
+                )
+            elif not re.fullmatch(
+                r"[^@\s]+@[^@\s]+\.[^@\s]+",
+                guest_email.strip(),
+            ):
+                st.warning("Please enter a valid email address.")
+            else:
+                try:
+                    context_lines = []
+
+                    for item in chat["messages"]:
+                        role = (
+                            "Guest"
+                            if item["role"] == "user"
+                            else "Assistant"
+                        )
+                        context_lines.append(
+                            f"{role}: {item['content']}"
+                        )
+
+                    conversation_context = "\n\n".join(context_lines)
+
+                    ticket = create_ticket(
+                        guest_email=guest_email,
+                        guest_question=chat["pending_support"]["question"],
+                        guest_name=guest_name,
+                        conversation_context=conversation_context,
+                        consent=True,
+                    )
+
+                    chat["created_ticket_id"] = ticket["ticket_id"]
+                    chat["pending_support"] = None
+
+                    st.rerun()
+
+                except Exception as error:
+                    print(f"Guest ticket creation error: {error!r}")
+                    st.error(
+                        "We couldn't submit your support request "
+                        "right now. Please try again later."
+                    )
+
+    if chat.get("created_ticket_id"):
+        st.success(
+            "Your support request has been submitted successfully!"
+        )
+        st.markdown("**Your Ticket ID:**")
+        st.code(chat["created_ticket_id"])
+        st.caption(
+            "Please keep this ID. You can use it with your email "
+            "address to track your request."
+        )
 
     pending_question = chat.pop("pending_question", None)
 
@@ -992,7 +1191,15 @@ def render_guest():
                         answer = result["answer"]
                         sources = []
                         if answer.strip() == "__SAVOY_POLICY_NOT_FOUND__":
-                            answer = POLICY_NOT_FOUND
+                            chat["pending_support"] = {
+                                "question": question
+                            }
+                            answer = (
+                                POLICY_NOT_FOUND
+                                + "\n\n"
+                                + "**You can submit a support request "
+                                "using the form below.**"
+                            )
 
                     st.markdown(answer)
 
