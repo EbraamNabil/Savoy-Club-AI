@@ -109,10 +109,31 @@ def _render_ticket_details(ticket):
             st.error("Unable to update ticket status. Please try again.")
 
     with st.form(f"reply_form_{ticket_id}"):
+        st.markdown(
+            """
+            <style>
+            [class*="st-key-staff_ticket_reply"] textarea {
+                color: #1f2937 !important;
+                background-color: #ffffff !important;
+                caret-color: #1f2937 !important;
+                -webkit-text-fill-color: #1f2937 !important;
+            }
+
+            [class*="st-key-staff_ticket_reply"] textarea::placeholder {
+                color: #6b7280 !important;
+                -webkit-text-fill-color: #6b7280 !important;
+                opacity: 1 !important;
+            }
+            </style>
+            """,
+            unsafe_allow_html=True,
+        )
+
         reply_text = st.text_area(
             "Your Reply",
             placeholder="Write your response to the guest...",
             height=130,
+            key=f"staff_ticket_reply_{ticket_id}",
         )
 
         reply_submitted = st.form_submit_button(
