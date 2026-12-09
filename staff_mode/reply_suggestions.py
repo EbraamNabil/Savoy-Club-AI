@@ -192,17 +192,17 @@ def _is_award_points_enquiry(text):
     text = str(text or "").lower()
 
     if (
-        re.search(r"\\bstatus points?\\b", text)
+        re.search(r"\bstatus points?\b", text)
         and not re.search(
-            r"\\b(award points?|reward points?|points? balance|redeem(?:ing|ed|ption)?)\\b",
+            r"\b(award points?|reward points?|points? balance|redeem(?:ing|ed|ption)?)\b",
             text,
         )
     ):
         return False
 
     return bool(re.search(
-        r"\\b(points?|award points?|reward points?|redemption|redeem(?:ing|ed)?|"
-        r"complimentary night|free night)\\b",
+        r"\b(points?|award points?|reward points?|redemption|redeem(?:ing|ed)?|"
+        r"complimentary night|free night)\b",
         text,
     ))
 
@@ -216,8 +216,8 @@ def _append_award_points_guidance(suggestions, guest_question, conversation_cont
 
     guidance = (
         "For an overview of the available rewards, points requirements, and "
-        "applicable conditions, please refer to our Award Points Redemption Guide:\\n"
-        f"{AWARD_POINTS_GUIDE_URL}\\n\\n"
+        "applicable conditions, please refer to our Award Points Redemption Guide:\n"
+        f"{AWARD_POINTS_GUIDE_URL}\n\n"
         "If you need further assistance with your points balance or a specific reward, "
         "you may choose either to email our Savoy Club Team at "
         f"{SAVOY_CLUB_EMAIL} or submit a support ticket through our Savoy Club Assistant. "
@@ -227,13 +227,13 @@ def _append_award_points_guidance(suggestions, guest_question, conversation_cont
     for suggestion in suggestions:
         reply = suggestion["reply"].rstrip()
         if AWARD_POINTS_GUIDE_URL not in reply:
-            reply = f"{reply}\\n\\n{guidance}"
+            reply = f"{reply}\n\n{guidance}"
         else:
             # Ensure the guest is offered both support channels as alternatives.
             has_email = SAVOY_CLUB_EMAIL.lower() in reply.lower()
             has_ticket = bool(re.search(r"support ticket", reply, re.IGNORECASE))
             if not (has_email and has_ticket):
-                reply = f"{reply}\\n\\n" + (
+                reply = f"{reply}\n\n" + (
                     "If you need further assistance with your points balance or a specific "
                     "reward, you may choose either to email our Savoy Club Team at "
                     f"{SAVOY_CLUB_EMAIL} or submit a support ticket through our Savoy Club "
