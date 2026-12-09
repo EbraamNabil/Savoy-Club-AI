@@ -185,6 +185,8 @@ def generate_reply_suggestions(
     guest_question,
     conversation_context="",
     previous_replies=None,
+    guest_name="",
+    guest_email="",
 ):
     """
     Generate three editable reply drafts.
@@ -232,18 +234,38 @@ IMPORTANT RULES:
    prices, eligibility, benefits, discounts, or completed actions.
 9. Never promise an outcome or timeframe that is not confirmed.
 10. Ask only for information genuinely needed to handle the request.
-10a. For points balance account lookup, request the guest's full name
-     and either membership number or registered email address.
-     Do not request additional identifiers unless necessary.
-10b. Do not promise response times or use words such as "promptly"
+10a. Use the ticket metadata and guest message as information already
+     supplied by the guest. Never ask again for the registered email
+     address or full name when it is already present in the ticket.
+10b. For a points-balance request, if the registered email is present,
+     explain that staff can use it to search for the membership record.
+     You may ask for the membership number as an OPTIONAL additional
+     identifier, but do not make the guest repeat the email.
+10c. Create three genuinely useful drafts for a points-balance request:
+     - Draft 1: an initial acknowledgement using the guest's supplied
+       name/email, explaining that staff can search by that email and
+       asking for the membership number only if readily available.
+     - Draft 2: a complete account-summary template for staff to use
+       AFTER they independently locate and verify the guest's record.
+       Include placeholders for membership level, membership number,
+       available points, and each points-expiry date/amount.
+     - Draft 3: an alternative polished account-summary layout based
+       on the historical account-summary style in the writing examples,
+       also using placeholders for every account-specific value.
+10d. Drafts 2 and 3 MUST clearly be verification-dependent templates.
+     Never claim that the account was found, checked, or verified.
+     Never fill placeholders with values from historical examples.
+10e. Historical examples may guide wording, structure, and tone only.
+     Any policy text (including the 15-month validity statement) must
+     be inserted only after staff confirms it is current and applicable.
+     Otherwise use [INSERT CURRENT VERIFIED POINTS VALIDITY TERMS].
+10f. Do not promise response times or use words such as "promptly"
      or "as soon as possible" unless a verified timeframe is provided.
-10c. Address only the guest's actual question. Do not introduce
+10g. Address only the guest's actual question. Do not introduce
      expiry details, redemption, or other topics unless relevant.
 11. Keep replies warm, courteous, professional, and concise.
-12. Make the three options meaningfully different:
-    - Concise
-    - Warm and explanatory
-    - Detailed and service-oriented
+12. Make the three options meaningfully different and appropriate
+    to the stage of the request, not merely three paraphrases.
 13. Do not mention AI, prompts, retrieval, or the training manual.
 14. Do not invent names, contact details, policies, or signatures.
 15. These are drafts for staff review. Never claim that a reply
@@ -255,6 +277,12 @@ HISTORICAL WRITING REFERENCES:
 GUEST QUESTION:
 {guest_question}
 
+TICKET GUEST NAME:
+{guest_name or "Not supplied"}
+
+TICKET REGISTERED EMAIL:
+{guest_email or "Not supplied"}
+
 CONVERSATION CONTEXT:
 {conversation_context or "No additional context supplied."}
 
@@ -263,22 +291,23 @@ PREVIOUS STAFF REPLIES:
 
 FINAL COMPLIANCE CHECK — MANDATORY:
 - All three replies must answer ONLY the guest's actual question.
-- For a points-balance question, ask for the full name and either
-  the membership number or registered email address.
-- Do NOT mention points expiry unless the guest explicitly asks
-  about expiry or the supplied conversation context raises it.
-- Do NOT use "promptly", "as soon as possible", "shortly",
-  or any other unverified response-time promise.
-- Do NOT add optional identifiers or unrelated requests.
-- Before returning the JSON, check every reply against these rules
-  and remove any unsupported detail or promise.
+- If the ticket already contains the guest's name/email, do not ask
+  for those details again in Draft 1.
+- For a points-balance request, make Drafts 2 and 3 account-summary
+  templates with explicit placeholders, not fabricated account results.
+- Do not copy any real-looking membership number, name, points total,
+  membership level, or expiry date from a historical writing example.
+- Include the 15-month validity wording only if staff has supplied
+  current verified policy text; otherwise use the validity placeholder.
+- Do NOT use unverified response-time promises.
+- Before returning JSON, check all three drafts against these rules.
 
 Return valid JSON only, in this exact structure:
 {{
   "suggestions": [
-    {{"label": "Concise", "reply": "..."}},
-    {{"label": "Warm and explanatory", "reply": "..."}},
-    {{"label": "Detailed and service-oriented", "reply": "..."}}
+    {{"label": "Initial reply – use supplied email", "reply": "..."}},
+    {{"label": "Verified account summary – detailed", "reply": "..."}},
+    {{"label": "Verified account summary – alternative format", "reply": "..."}}
   ]
 }}
 """
