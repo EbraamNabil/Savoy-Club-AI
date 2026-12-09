@@ -22,6 +22,24 @@ from common.ticket_service import (
 
 
 
+def _normalize_email(value):
+    """Normalize common copy/paste artifacts without changing the address."""
+    email = str(value or "")
+    email = re.sub(r"[\u200b-\u200d\ufeff]", "", email)
+    email = email.strip()
+    if email.casefold().startswith("mailto:"):
+        email = email[7:]
+    if email.startswith("<") and email.endswith(">"):
+        email = email[1:-1].strip()
+    return email
+
+
+def _is_valid_email(value):
+    """Validate a normalized email address."""
+    email = _normalize_email(value)
+    return bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email))
+
+
 POLICY_NOT_FOUND = """I’m sorry, but I couldn’t find the information you’re looking for. 😊
 
 For further assistance, our friendly **SAVOY Club team** will be happy to help you!
@@ -800,20 +818,19 @@ def render_guest_ticket_tracking():
         )
 
     if submitted:
-        if not ticket_id.strip() or not guest_email.strip():
+        normalized_email = _normalize_email(guest_email)
+
+        if not ticket_id.strip() or not normalized_email:
             st.session_state["guest_ticket_lookup_result"] = {
                 "not_found": True
             }
-        elif not re.fullmatch(
-            r"[^@\s]+@[^@\s]+\.[^@\s]+",
-            guest_email.strip(),
-        ):
+        elif not _is_valid_email(normalized_email):
             st.session_state["guest_ticket_lookup_result"] = {
                 "invalid_email": True
             }
         else:
             try:
-                ticket = get_guest_ticket(ticket_id, guest_email)
+                ticket = get_guest_ticket(ticket_id.strip(), normalized_email)
 
                 if ticket:
                     replies = get_ticket_replies(ticket["ticket_id"])
@@ -1058,10 +1075,7 @@ def render_guest():
                     "Please agree to share your question and "
                     "conversation before submitting."
                 )
-            elif not re.fullmatch(
-                r"[^@\s]+@[^@\s]+\.[^@\s]+",
-                guest_email.strip(),
-            ):
+            elif not _is_valid_email(guest_email):
                 st.warning("Please enter a valid email address.")
             else:
                 try:
