@@ -53,7 +53,7 @@ class LLMProvider:
                 },
                 {"role": "user", "content": prompt},
             ],
-            max_tokens=512,
+            max_tokens=1200,
             temperature=0.2,
         )
 

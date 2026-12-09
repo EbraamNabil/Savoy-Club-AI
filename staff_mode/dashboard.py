@@ -1,6 +1,8 @@
 import re
 import streamlit as st
 
+from staff_mode.reply_suggestions import generate_reply_suggestions
+
 from common.ticket_service import (
     list_tickets,
     get_ticket_by_id,
@@ -108,6 +110,69 @@ def _render_ticket_details(ticket):
             print(f"Ticket status update failed: {error!r}")
             st.error("Unable to update ticket status. Please try again.")
 
+
+    st.markdown("### AI Reply Assistant")
+    st.caption(
+        "Generate three draft replies for staff review. "
+        "No reply will be sent automatically."
+    )
+
+    suggestions_key = f"reply_suggestions_{ticket_id}"
+    selected_key = f"selected_reply_{ticket_id}"
+
+    if st.button(
+        "Generate 3 Reply Suggestions",
+        key=f"generate_suggestions_{ticket_id}",
+        use_container_width=True,
+    ):
+        try:
+            with st.spinner("Generating reply suggestions..."):
+                conversation_context = (
+                    ticket.get("conversation_context", "")
+                    if ticket.get("consent")
+                    else ""
+                )
+
+                previous_replies = [
+                    reply.get("reply_text", "")
+                    for reply in get_ticket_replies(ticket_id)
+                    if reply.get("reply_text")
+                ]
+
+                suggestions = generate_reply_suggestions(
+                    guest_question=ticket.get("guest_question", ""),
+                    conversation_context=conversation_context,
+                    previous_replies=previous_replies,
+                )
+
+                st.session_state[suggestions_key] = suggestions
+                st.session_state.pop(selected_key, None)
+
+        except Exception as error:
+            print(f"Reply suggestion generation failed: {error!r}")
+            st.error(
+                "Unable to generate reply suggestions. "
+                "Please try again or write a reply manually."
+            )
+
+    suggestions = st.session_state.get(suggestions_key, [])
+
+    if suggestions:
+        st.markdown("#### Choose a reply draft")
+
+        for index, suggestion in enumerate(suggestions):
+            with st.container(border=True):
+                st.write(f"**{suggestion['label']}**")
+                st.write(suggestion["reply"])
+
+                if st.button(
+                    "Use this reply",
+                    key=f"use_suggestion_{ticket_id}_{index}",
+                    use_container_width=True,
+                ):
+                    st.session_state[selected_key] = suggestion["reply"]
+                    st.rerun()
+
     with st.form(f"reply_form_{ticket_id}"):
         st.markdown(
             """
@@ -129,11 +194,20 @@ def _render_ticket_details(ticket):
             unsafe_allow_html=True,
         )
 
+        reply_key = f"staff_ticket_reply_{ticket_id}"
+        selected_reply = st.session_state.pop(
+            f"selected_reply_{ticket_id}",
+            None,
+        )
+
+        if selected_reply is not None:
+            st.session_state[reply_key] = selected_reply
+
         reply_text = st.text_area(
             "Your Reply",
             placeholder="Write your response to the guest...",
             height=130,
-            key=f"staff_ticket_reply_{ticket_id}",
+            key=reply_key,
         )
 
         reply_submitted = st.form_submit_button(

@@ -17,9 +17,23 @@ MAX_SCENARIOS = 4
 MAX_CONTENT_LENGTH = 1800
 
 
+STOPWORDS = {
+    "could", "would", "should", "please", "thank", "thanks",
+    "you", "your", "yours", "my", "me", "we", "our", "us",
+    "i", "am", "is", "are", "was", "were", "be", "been",
+    "the", "a", "an", "and", "or", "but", "to", "of",
+    "in", "on", "at", "for", "from", "with", "by", "as",
+    "it", "this", "that", "these", "those", "do", "does",
+    "did", "can", "will", "may", "might", "have", "has",
+    "had", "if", "how", "what", "when", "where", "who",
+    "which", "kindly", "hello", "dear", "regards",
+    "savoy", "club"
+}
+
 def _tokenize(text):
-    """Normalize text into searchable tokens."""
-    return set(re.findall(r"[a-z0-9]+", str(text).lower()))
+    """Normalize text and remove common non-informative words."""
+    tokens = set(re.findall(r"[a-z0-9]+", str(text).lower()))
+    return tokens - STOPWORDS
 
 
 def _load_scenarios():
@@ -218,6 +232,13 @@ IMPORTANT RULES:
    prices, eligibility, benefits, discounts, or completed actions.
 9. Never promise an outcome or timeframe that is not confirmed.
 10. Ask only for information genuinely needed to handle the request.
+10a. For points balance account lookup, request the guest's full name
+     and either membership number or registered email address.
+     Do not request additional identifiers unless necessary.
+10b. Do not promise response times or use words such as "promptly"
+     or "as soon as possible" unless a verified timeframe is provided.
+10c. Address only the guest's actual question. Do not introduce
+     expiry details, redemption, or other topics unless relevant.
 11. Keep replies warm, courteous, professional, and concise.
 12. Make the three options meaningfully different:
     - Concise
@@ -239,6 +260,18 @@ CONVERSATION CONTEXT:
 
 PREVIOUS STAFF REPLIES:
 {previous_replies or "None supplied."}
+
+FINAL COMPLIANCE CHECK — MANDATORY:
+- All three replies must answer ONLY the guest's actual question.
+- For a points-balance question, ask for the full name and either
+  the membership number or registered email address.
+- Do NOT mention points expiry unless the guest explicitly asks
+  about expiry or the supplied conversation context raises it.
+- Do NOT use "promptly", "as soon as possible", "shortly",
+  or any other unverified response-time promise.
+- Do NOT add optional identifiers or unrelated requests.
+- Before returning the JSON, check every reply against these rules
+  and remove any unsupported detail or promise.
 
 Return valid JSON only, in this exact structure:
 {{
