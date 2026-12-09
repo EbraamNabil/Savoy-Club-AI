@@ -239,6 +239,11 @@ def _append_award_points_guidance(suggestions, guest_question, conversation_cont
                     f"{SAVOY_CLUB_EMAIL} or submit a support ticket through our Savoy Club "
                     "Assistant. You only need to use one of these channels."
                 )
+            elif "you only need to use one of these channels" not in reply.lower():
+                reply = (
+                    f"{reply}\n\nYou may choose either contact method; "
+                    "you do not need to use both."
+                )
         suggestion["reply"] = reply
 
     return suggestions
