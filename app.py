@@ -49,13 +49,19 @@ def is_points_account_support_request(message):
 
 
 def points_account_support_message():
-    return """For points balance, collection, redemption, or account assistance, our friendly **SAVOY Club team** will be happy to help.
+    return """Thank you for contacting SAVOY Club.
 
-- **From inside the hotel:** Call Ext. 8080.
-- **From outside the hotel:** Call +20 69 360 2500 (Ext. 2).
-- **Visit us:** The SAVOY Club Desk is open daily from 10:00 AM to 6:00 PM.
-- **Website:** [www.savoy-sharm.com/savoy-club/](http://www.savoy-sharm.com/savoy-club/)
-- **Email:** [SavoyClub@savoy-sharm.com](mailto:SavoyClub@savoy-sharm.com)"""
+For an accurate answer about your Award Points balance or account, our team will need to review your membership record.
+
+You can choose whichever option is most convenient:
+
+- **Submit a support request:** Please complete the support form below and provide the email address registered to your membership. Our team will review your request and reply through your ticket once the account has been checked.
+- **If you are currently staying at the hotel:** Visit the SAVOY Club Desk or call Ext. 8080.
+- **If you are outside the hotel:** Call +20 69 360 2500 (Ext. 2) or email [SavoyClub@savoy-sharm.com](mailto:SavoyClub@savoy-sharm.com).
+
+The SAVOY Club Desk is open daily from 10:00 AM to 6:00 PM.
+
+Please note that your points balance can only be confirmed after it has been checked by the team."""
 
 
 def is_points_calculation_request(message):
@@ -1133,8 +1139,11 @@ def render_guest():
                 "Reviewing the official Savoy Club policy..."
             ):
                 try:
-                    # Account-specific points support uses the approved contact details.
+                    # Route account-specific points requests to the support ticket flow.
                     if is_points_account_support_request(question):
+                        chat["pending_support"] = {
+                            "question": question
+                        }
                         answer = points_account_support_message()
                         sources = []
                         chat["points_flow"] = None
