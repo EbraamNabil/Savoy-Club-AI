@@ -818,6 +818,7 @@ def render_guest_ticket_tracking():
         )
 
     if submitted:
+        st.session_state.pop("guest_ticket_lookup_result", None)
         normalized_email = _normalize_email(guest_email)
 
         if not ticket_id.strip() or not normalized_email:
