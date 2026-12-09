@@ -16,6 +16,12 @@ KNOWLEDGE_PATH = (
 MAX_SCENARIOS = 4
 MAX_CONTENT_LENGTH = 1800
 
+AWARD_POINTS_GUIDE_URL = (
+    "https://github.com/EbraamNabil/Savoy-Club-AI/blob/main/"
+    "data/reply_knowledge/award_points_redemption_guide.pdf"
+)
+SAVOY_CLUB_EMAIL = "SavoyClub@savoy-sharm.com"
+
 
 STOPWORDS = {
     "could", "would", "should", "please", "thank", "thanks",
@@ -181,6 +187,63 @@ def _parse_suggestions(raw_response):
     return parsed
 
 
+def _is_award_points_enquiry(text):
+    """Identify Award Points questions, excluding status-points-only enquiries."""
+    text = str(text or "").lower()
+
+    if (
+        re.search(r"\\bstatus points?\\b", text)
+        and not re.search(
+            r"\\b(award points?|reward points?|points? balance|redeem(?:ing|ed|ption)?)\\b",
+            text,
+        )
+    ):
+        return False
+
+    return bool(re.search(
+        r"\\b(points?|award points?|reward points?|redemption|redeem(?:ing|ed)?|"
+        r"complimentary night|free night)\\b",
+        text,
+    ))
+
+
+def _append_award_points_guidance(suggestions, guest_question, conversation_context=""):
+    """Append the official guide and either/or support channels to Award Points replies."""
+    combined_text = f"{guest_question} {conversation_context}"
+
+    if not _is_award_points_enquiry(combined_text):
+        return suggestions
+
+    guidance = (
+        "For an overview of the available rewards, points requirements, and "
+        "applicable conditions, please refer to our Award Points Redemption Guide:\\n"
+        f"{AWARD_POINTS_GUIDE_URL}\\n\\n"
+        "If you need further assistance with your points balance or a specific reward, "
+        "you may choose either to email our Savoy Club Team at "
+        f"{SAVOY_CLUB_EMAIL} or submit a support ticket through our Savoy Club Assistant. "
+        "You only need to use one of these channels."
+    )
+
+    for suggestion in suggestions:
+        reply = suggestion["reply"].rstrip()
+        if AWARD_POINTS_GUIDE_URL not in reply:
+            reply = f"{reply}\\n\\n{guidance}"
+        else:
+            # Ensure the guest is offered both support channels as alternatives.
+            has_email = SAVOY_CLUB_EMAIL.lower() in reply.lower()
+            has_ticket = bool(re.search(r"support ticket", reply, re.IGNORECASE))
+            if not (has_email and has_ticket):
+                reply = f"{reply}\\n\\n" + (
+                    "If you need further assistance with your points balance or a specific "
+                    "reward, you may choose either to email our Savoy Club Team at "
+                    f"{SAVOY_CLUB_EMAIL} or submit a support ticket through our Savoy Club "
+                    "Assistant. You only need to use one of these channels."
+                )
+        suggestion["reply"] = reply
+
+    return suggestions
+
+
 def generate_reply_suggestions(
     guest_question,
     conversation_context="",
@@ -270,6 +333,17 @@ IMPORTANT RULES:
 14. Do not invent names, contact details, policies, or signatures.
 15. These are drafts for staff review. Never claim that a reply
     has been sent or that an action has been completed.
+16. For every enquiry about Savoy Club Award Points, reward points,
+    points balance, points expiry, redemption, or using points for rewards,
+    share the Award Points Redemption Guide and offer the guest two
+    alternative support channels: email SavoyClub@savoy-sharm.com OR
+    submit a support ticket through the Savoy Club Assistant.
+    Make clear that the guest may choose ONE channel; do not imply that
+    both actions are required.
+17. Do not invent or alter the guide URL or the Savoy Club email address.
+18. Do not add the guide link or support-channel paragraph yourself;
+    the application appends the approved wording to every relevant draft.
+    Do not add duplicate links or duplicate contact instructions.
 
 HISTORICAL WRITING REFERENCES:
 {manual_context}
@@ -315,4 +389,10 @@ Return valid JSON only, in this exact structure:
     provider = LLMProvider()
     raw_response = provider.generate_response(prompt)
 
-    return _parse_suggestions(raw_response)
+    suggestions = _parse_suggestions(raw_response)
+
+    return _append_award_points_guidance(
+        suggestions,
+        guest_question=guest_question,
+        conversation_context=conversation_context,
+    )
