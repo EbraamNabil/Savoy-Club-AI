@@ -143,6 +143,8 @@ def _render_ticket_details(ticket):
                     guest_question=ticket.get("guest_question", ""),
                     conversation_context=conversation_context,
                     previous_replies=previous_replies,
+                    guest_name=ticket.get("guest_name", ""),
+                    guest_email=ticket.get("guest_email", ""),
                 )
 
                 st.session_state[suggestions_key] = suggestions
