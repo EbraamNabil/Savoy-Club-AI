@@ -208,53 +208,61 @@ def _is_award_points_enquiry(text):
 
 
 def _append_award_points_guidance(suggestions, guest_question, conversation_context=""):
-    """Enforce the guide link and both alternative support channels in every Award Points draft."""
+    """Remove the retired voucher-nomination claim and enforce a clear guide/contact footer."""
     combined_text = f"{guest_question} {conversation_context}"
 
     if not _is_award_points_enquiry(combined_text):
         return suggestions
 
     guide_section = (
-        "For an overview of the available rewards, points requirements, and "
-        "applicable conditions, please refer to our Award Points Redemption Guide:\n"
+        "**Award Points Redemption Guide**\n"
+        "For the full list of rewards, points required, and applicable conditions, "
+        "please refer to our guide:\n"
         f"{AWARD_POINTS_GUIDE_URL}"
     )
     support_section = (
-        "If you need further assistance with your points balance or a specific reward, "
-        "you may choose ONE of the following ways to contact our Savoy Club Team:\n"
-        f"- Email: {SAVOY_CLUB_EMAIL}\n"
-        "- Support Ticket: Submit a support ticket through the Savoy Club Assistant.\n"
-        "You only need to use one of these channels; you do not need to use both."
+        "**Need help from the Savoy Club Team?**\n"
+        "Choose either one of the following channels:\n"
+        f"- **Email:** {SAVOY_CLUB_EMAIL}\n"
+        "- **Support Ticket:** Submit a support ticket through the Savoy Club Assistant.\n"
+        "You only need to use one channel; you do not need to use both."
     )
 
-    for suggestion in suggestions:
-        reply = suggestion["reply"].rstrip()
+    retired_claim_patterns = [
+        r"(?im)^.*(?:nominate|nominating|nomination|designate|designating).{0,100}(?:5|five).{0,100}(?:member|members|voucher|vouchers).*$",
+        r"(?im)^.*(?:up to 5|up to five).{0,100}(?:other )?members?.*$",
+        r"(?im)^.*(?:five|5) other members.{0,100}(?:voucher|receive|recipient).*$",
+    ]
 
-        # Always enforce the official guide link.
+    for suggestion in suggestions:
+        reply = suggestion["reply"].strip()
+
+        # Remove the retired claim, including standalone list items/lines.
+        for pattern in retired_claim_patterns:
+            reply = re.sub(pattern, "", reply)
+
+        # Remove empty lines created by the cleanup.
+        reply = re.sub(r"\n[ \t]*\n(?:[ \t]*\n)+", "\n\n", reply).strip()
+
+        # Ensure the guide is present once.
         if AWARD_POINTS_GUIDE_URL not in reply:
             reply = f"{reply}\n\n{guide_section}"
-
-        # A mention of the email alone is not enough: the ticket option must
-        # be explicit. Add the complete alternatives block if either channel
-        # or the one-channel-only instruction is missing.
-        has_email = SAVOY_CLUB_EMAIL.lower() in reply.lower()
-        has_ticket_instruction = bool(
-            re.search(
-                r"\bsubmit\s+(?:a\s+)?support\s+ticket\b",
+        elif "Award Points Redemption Guide" not in reply:
+            reply = re.sub(
+                re.escape(AWARD_POINTS_GUIDE_URL),
+                f"**Award Points Redemption Guide**\n{AWARD_POINTS_GUIDE_URL}",
                 reply,
-                re.IGNORECASE,
+                count=1,
             )
-        )
-        has_one_channel_rule = bool(
-            re.search(
-                r"(?:choose\s+one|one\s+of\s+these\s+channels|do\s+not\s+need\s+to\s+use\s+both)",
-                reply,
-                re.IGNORECASE,
-            )
-        )
 
-        if not (has_email and has_ticket_instruction and has_one_channel_rule):
-            reply = f"{reply}\n\n{support_section}"
+        # Always append the canonical support block. This avoids accepting
+        # incomplete model-generated mentions of email or tickets.
+        reply = re.sub(
+            r"(?is)(?:\*\*Need help from the Savoy Club Team\?\*\*.*)$",
+            "",
+            reply,
+        ).rstrip()
+        reply = f"{reply}\n\n{support_section}"
 
         suggestion["reply"] = reply
 
@@ -349,17 +357,34 @@ IMPORTANT RULES:
 14. Do not invent names, contact details, policies, or signatures.
 15. These are drafts for staff review. Never claim that a reply
     has been sent or that an action has been completed.
-16. For every enquiry about Savoy Club Award Points, reward points,
-    points balance, points expiry, redemption, or using points for rewards,
-    share the Award Points Redemption Guide and offer the guest two
-    alternative support channels: email SavoyClub@savoy-sharm.com OR
-    submit a support ticket through the Savoy Club Assistant.
-    Make clear that the guest may choose ONE channel; do not imply that
-    both actions are required.
-17. Do not invent or alter the guide URL or the Savoy Club email address.
-18. Do not add the guide link or support-channel paragraph yourself;
-    the application appends the approved wording to every relevant draft.
-    Do not add duplicate links or duplicate contact instructions.
+16. For every Award Points or redemption enquiry, answer with a clear,
+    guest-friendly structure using short headings and concise explanations.
+    Use a brief introduction, then headings such as "Redemption Options",
+    "How to Redeem", and "Need Further Assistance?" where relevant.
+17. Use ONLY the following confirmed facts for this general redemption enquiry:
+    - Free-night rewards are on bed-and-breakfast basis at Savoy and Royal Savoy,
+      and all-inclusive basis at Sierra.
+    - A free night may not exceed 35% of the total consecutive eligible nights
+      and must be used for the final night(s) of that stay.
+    - Early check-in from 6:00 AM requires 1,500 points at Savoy and Sierra.
+    - Late check-out up to 6:00 PM requires 1,400 points at Savoy and Royal Savoy,
+      or 1,100 points at Sierra. Do NOT assign 1,100 points to Royal Savoy.
+    - Early check-in and late check-out are subject to availability.
+    - Room-upgrade options and all other reward costs must be taken from the
+      Award Points Redemption Guide; do not invent or generalize exclusions.
+    - Points are automatically voided if a reservation is refunded.
+    - Voucher validity is 3 months from issue, if voucher validity is relevant.
+18. NEVER mention nominating, assigning, or adding up to five other members
+    to receive vouchers. This information has been withdrawn and must not
+    appear in any generated guest reply.
+19. Do not invent redemption rules, prices, hotel-specific conditions,
+    voucher recipients, or eligibility requirements. If a detail is not
+    included in the confirmed facts or guide, refer the guest to the guide
+    or say the team can verify it.
+20. For every Award Points enquiry, the application appends the official
+    guide link and a complete support block with BOTH email and ticket
+    options. The guest must be told to choose one channel only.
+    Do not write a separate or duplicate guide/contact footer yourself.
 
 HISTORICAL WRITING REFERENCES:
 {manual_context}
@@ -390,6 +415,11 @@ FINAL COMPLIANCE CHECK — MANDATORY:
 - Include the 15-month validity wording only if staff has supplied
   current verified policy text; otherwise use the validity placeholder.
 - Do NOT use unverified response-time promises.
+- For Award Points redemption enquiries, use short, attractive headings and
+  concise explanations; do not produce a long unstructured list.
+- Never mention nomination of five members for vouchers.
+- Use 1,100 late-check-out points ONLY for Sierra, never Royal Savoy.
+- Leave the guide link and support-channel footer to the application.
 - Before returning JSON, check all three drafts against these rules.
 
 Return valid JSON only, in this exact structure:
