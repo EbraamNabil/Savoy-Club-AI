@@ -208,46 +208,57 @@ def _is_award_points_enquiry(text):
 
 
 def _append_award_points_guidance(suggestions, guest_question, conversation_context=""):
-    """Append the official guide and either/or support channels to Award Points replies."""
+    """Enforce the guide link and both alternative support channels in every Award Points draft."""
     combined_text = f"{guest_question} {conversation_context}"
 
     if not _is_award_points_enquiry(combined_text):
         return suggestions
 
-    guidance = (
+    guide_section = (
         "For an overview of the available rewards, points requirements, and "
         "applicable conditions, please refer to our Award Points Redemption Guide:\n"
-        f"{AWARD_POINTS_GUIDE_URL}\n\n"
+        f"{AWARD_POINTS_GUIDE_URL}"
+    )
+    support_section = (
         "If you need further assistance with your points balance or a specific reward, "
-        "you may choose either to email our Savoy Club Team at "
-        f"{SAVOY_CLUB_EMAIL} or submit a support ticket through our Savoy Club Assistant. "
-        "You only need to use one of these channels."
+        "you may choose ONE of the following ways to contact our Savoy Club Team:\n"
+        f"- Email: {SAVOY_CLUB_EMAIL}\n"
+        "- Support Ticket: Submit a support ticket through the Savoy Club Assistant.\n"
+        "You only need to use one of these channels; you do not need to use both."
     )
 
     for suggestion in suggestions:
         reply = suggestion["reply"].rstrip()
+
+        # Always enforce the official guide link.
         if AWARD_POINTS_GUIDE_URL not in reply:
-            reply = f"{reply}\n\n{guidance}"
-        else:
-            # Ensure the guest is offered both support channels as alternatives.
-            has_email = SAVOY_CLUB_EMAIL.lower() in reply.lower()
-            has_ticket = bool(re.search(r"support ticket", reply, re.IGNORECASE))
-            if not (has_email and has_ticket):
-                reply = f"{reply}\n\n" + (
-                    "If you need further assistance with your points balance or a specific "
-                    "reward, you may choose either to email our Savoy Club Team at "
-                    f"{SAVOY_CLUB_EMAIL} or submit a support ticket through our Savoy Club "
-                    "Assistant. You only need to use one of these channels."
-                )
-            elif "you only need to use one of these channels" not in reply.lower():
-                reply = (
-                    f"{reply}\n\nYou may choose either contact method; "
-                    "you do not need to use both."
-                )
+            reply = f"{reply}\n\n{guide_section}"
+
+        # A mention of the email alone is not enough: the ticket option must
+        # be explicit. Add the complete alternatives block if either channel
+        # or the one-channel-only instruction is missing.
+        has_email = SAVOY_CLUB_EMAIL.lower() in reply.lower()
+        has_ticket_instruction = bool(
+            re.search(
+                r"\bsubmit\s+(?:a\s+)?support\s+ticket\b",
+                reply,
+                re.IGNORECASE,
+            )
+        )
+        has_one_channel_rule = bool(
+            re.search(
+                r"(?:choose\s+one|one\s+of\s+these\s+channels|do\s+not\s+need\s+to\s+use\s+both)",
+                reply,
+                re.IGNORECASE,
+            )
+        )
+
+        if not (has_email and has_ticket_instruction and has_one_channel_rule):
+            reply = f"{reply}\n\n{support_section}"
+
         suggestion["reply"] = reply
 
     return suggestions
-
 
 def generate_reply_suggestions(
     guest_question,
