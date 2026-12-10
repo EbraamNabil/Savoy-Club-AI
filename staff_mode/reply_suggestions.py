@@ -228,21 +228,34 @@ def _append_award_points_guidance(suggestions, guest_question, conversation_cont
         "You only need to use one channel; you do not need to use both."
     )
 
-    retired_claim_patterns = [
-        r"(?im)^.*(?:nominate|nominating|nomination|designate|designating).{0,100}(?:5|five).{0,100}(?:member|members|voucher|vouchers).*$",
-        r"(?im)^.*(?:up to 5|up to five).{0,100}(?:other )?members?.*$",
-        r"(?im)^.*(?:five|5) other members.{0,100}(?:voucher|receive|recipient).*$",
-    ]
-
     for suggestion in suggestions:
         reply = suggestion["reply"].strip()
 
-        # Remove the retired claim, including standalone list items/lines.
-        for pattern in retired_claim_patterns:
-            reply = re.sub(pattern, "", reply)
+        # Remove complete paragraphs containing the withdrawn five-member
+        # voucher claim, even when the model wraps the sentence across lines.
+        paragraphs = re.split(r"\n\s*\n", reply)
+        kept_paragraphs = []
+        for paragraph in paragraphs:
+            lower = paragraph.lower()
+            withdrawn_claim = (
+                re.search(r"\b(nominate|nominating|nomination|designate|designating)\b", lower)
+                and re.search(r"\b(5|five)\b", lower)
+                and re.search(r"\b(members?|vouchers?)\b", lower)
+            ) or bool(re.search(
+                r"\b(up to 5|up to five)\b.{0,100}\b(other )?members?\b",
+                lower,
+                re.DOTALL,
+            ))
+            # Remove model-generated contact paragraphs; one canonical,
+            # verified Email-or-Ticket block is appended below.
+            duplicate_contact = bool(re.search(
+                r"(savoyclub@savoy-sharm\.com|support ticket|savoy club assistant)",
+                lower,
+            ))
+            if not withdrawn_claim and not duplicate_contact:
+                kept_paragraphs.append(paragraph)
 
-        # Remove empty lines created by the cleanup.
-        reply = re.sub(r"\n[ \t]*\n(?:[ \t]*\n)+", "\n\n", reply).strip()
+        reply = "\n\n".join(kept_paragraphs).strip()
 
         # Ensure the guide is present once.
         if AWARD_POINTS_GUIDE_URL not in reply:
